@@ -1,0 +1,112 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local lastChange = {}
+
+local function CreateLabel(player)
+    local character = player.Character
+    if character then
+        local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+        if humanoidRootPart then
+            local billboard = humanoidRootPart:FindFirstChild("BeastPowerBillboard")
+            if not billboard then
+                billboard = Instance.new("BillboardGui")
+                billboard.Name = "BeastPowerBillboard"
+                billboard.Size = UDim2.new(2, 0, 1, 0)
+                billboard.StudsOffset = Vector3.new(0, 3, 0)
+                billboard.AlwaysOnTop = true
+                billboard.LightInfluence = 1
+                billboard.Parent = humanoidRootPart
+
+                local label = Instance.new("TextLabel")
+                label.Name = "BeastPowerLabel"
+                label.Size = UDim2.new(1, 0, 1, 0)
+                label.BackgroundTransparency = 1
+                label.Font = Enum.Font.Arcade
+                label.TextSize = 20
+                label.Text = ""
+                label.TextStrokeTransparency = 0.5
+                label.TextColor3 = Color3.new(1, 1, 1)
+                label.TextStrokeColor3 = Color3.new(0, 0, 0)
+                label.Parent = billboard
+            end
+            return billboard.BeastPowerLabel
+        end
+    end
+    return nil
+end
+
+local function UpdateLabels()
+    for _, player in ipairs(Players:GetPlayers()) do
+        local character = player.Character
+        if character then
+            local root = character:FindFirstChild("HumanoidRootPart")
+            if root then
+                local billboard = root:FindFirstChild("BeastPowerBillboard")
+                if billboard then
+                    local label = billboard:FindFirstChild("BeastPowerLabel")
+                    if label then
+                        local beastPowers = character:FindFirstChild("BeastPowers")
+                        if beastPowers then
+                            local numberValue = beastPowers:FindFirstChildOfClass("NumberValue")
+                            if numberValue then
+                                -- Inicializar registro
+                                if not lastChange[player] then
+                                    lastChange[player] = {
+                                        lastValue = numberValue.Value,
+                                        lastTime = tick()
+                                    }
+                                end
+
+                                local data = lastChange[player]
+
+                                -- Detectar cambio (gasto de runner)
+                                if numberValue.Value < data.lastValue then
+                                    data.lastTime = tick()
+                                end
+
+                                data.lastValue = numberValue.Value
+
+                                -- Si pasan 20 segundos sin gastar → FULL
+                                if tick() - data.lastTime >= 20 then
+                                    label.Text = "Full"
+                                else
+                                    -- Mostrar con decimales (2)
+                                    local roundedValue = string.format("%.2f", numberValue.Value * 100)
+                                    label.Text = roundedValue .. "%"
+                                end
+                            else
+                                label.Text = ""
+                            end
+                        else
+                            label.Text = ""
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function PlayerAdded(player)
+    player.CharacterAdded:Connect(function(character)
+        wait(1)
+        CreateLabel(player)
+    end)
+end
+
+for _, player in ipairs(Players:GetPlayers()) do
+    if player ~= Players.LocalPlayer then
+        CreateLabel(player)
+    end
+end
+
+Players.PlayerAdded:Connect(function(player)
+    PlayerAdded(player)
+    wait(1)
+    CreateLabel(player)
+end)
+
+RunService.Heartbeat:Connect(function()
+    UpdateLabels()
+end)
